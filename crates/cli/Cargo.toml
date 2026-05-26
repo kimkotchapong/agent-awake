@@ -1,0 +1,18 @@
+[package]
+name = "agent-awake"
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[[bin]]
+name = "agent-awake"
+path = "src/main.rs"
+
+[dependencies]
+agent-awake-core.workspace = true
+agent-awake-windows-power.workspace = true
+anyhow.workspace = true
+clap.workspace = true
+tracing-subscriber.workspace = true
