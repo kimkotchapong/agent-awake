@@ -10,12 +10,16 @@ type Status =
 
 type DoctorReport = {
   os: string;
+  platform: string;
   active_scheme?: string;
   lid_actions?: { ac: number; dc: number };
+  system_sleep_supported: boolean;
   lid_action_supported: boolean;
   lid_action_hidden: boolean;
+  restore_supported: boolean;
   restore_state_exists: boolean;
   recommended_fix?: string;
+  platform_notes: string[];
   warnings: string[];
 };
 
@@ -95,8 +99,10 @@ function App() {
       {doctor ? (
         <section className="doctor">
           <h2>Details</h2>
+          <p>Platform: {doctor.platform}</p>
           <p>OS: {doctor.os}</p>
           <p>Current power plan: {doctor.active_scheme ?? "unknown"}</p>
+          <p>Can keep system awake: {doctor.system_sleep_supported ? "yes" : "no"}</p>
           <p>Can control lid close: {doctor.lid_action_supported ? "yes" : "no"}</p>
           <p>Windows hides this setting: {doctor.lid_action_hidden ? "yes" : "no"}</p>
           <p>
@@ -107,8 +113,16 @@ function App() {
                 )}`
               : "unknown"}
           </p>
+          <p>Can restore changed settings: {doctor.restore_supported ? "yes" : "no"}</p>
           <p>Saved settings to restore: {doctor.restore_state_exists ? "yes" : "no"}</p>
           <p>Meaning: {doctor.recommended_fix ?? "nothing to fix right now"}</p>
+          {doctor.platform_notes.length > 0 ? (
+            <ul>
+              {doctor.platform_notes.map((note) => (
+                <li key={note}>{note}</li>
+              ))}
+            </ul>
+          ) : null}
           {doctor.warnings.length > 0 ? (
             <ul>
               {doctor.warnings.map((warning) => (

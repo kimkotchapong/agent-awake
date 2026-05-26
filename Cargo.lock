@@ -13,6 +13,8 @@ name = "agent-awake"
 version = "0.1.0"
 dependencies = [
  "agent-awake-core",
+ "agent-awake-linux-power",
+ "agent-awake-macos-power",
  "agent-awake-windows-power",
  "anyhow",
  "clap",
@@ -34,6 +36,8 @@ name = "agent-awake-desktop"
 version = "0.1.0"
 dependencies = [
  "agent-awake-core",
+ "agent-awake-linux-power",
+ "agent-awake-macos-power",
  "agent-awake-windows-power",
  "anyhow",
  "serde",
@@ -41,6 +45,22 @@ dependencies = [
  "tauri-build",
  "tracing",
  "tracing-subscriber",
+]
+
+[[package]]
+name = "agent-awake-linux-power"
+version = "0.1.0"
+dependencies = [
+ "agent-awake-core",
+ "dirs 5.0.1",
+]
+
+[[package]]
+name = "agent-awake-macos-power"
+version = "0.1.0"
+dependencies = [
+ "agent-awake-core",
+ "dirs 5.0.1",
 ]
 
 [[package]]

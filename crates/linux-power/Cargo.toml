@@ -1,0 +1,11 @@
+[package]
+name = "agent-awake-linux-power"
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+agent-awake-core.workspace = true
+dirs.workspace = true

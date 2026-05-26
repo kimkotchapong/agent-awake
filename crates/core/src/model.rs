@@ -79,12 +79,16 @@ pub enum SafeModeStatus {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct DoctorReport {
     pub os: String,
+    pub platform: String,
     pub active_scheme: Option<SchemeId>,
     pub lid_actions: Option<LidActions>,
+    pub system_sleep_supported: bool,
     pub lid_action_supported: bool,
     pub lid_action_hidden: bool,
+    pub restore_supported: bool,
     pub sleep_inhibition_active: bool,
     pub restore_state_exists: bool,
     pub recommended_fix: Option<String>,
+    pub platform_notes: Vec<String>,
     pub warnings: Vec<String>,
 }

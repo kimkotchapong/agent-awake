@@ -16,6 +16,8 @@ tauri-build = { version = "2", features = [] }
 [dependencies]
 agent-awake-core.workspace = true
 agent-awake-windows-power.workspace = true
+agent-awake-macos-power.workspace = true
+agent-awake-linux-power.workspace = true
 anyhow.workspace = true
 serde.workspace = true
 tauri.workspace = true

@@ -147,13 +147,20 @@ impl PowerBackend for PowercfgBackend {
 
         Ok(DoctorReport {
             os: std::env::consts::OS.to_string(),
+            platform: "Windows".to_string(),
             active_scheme,
             lid_actions,
+            system_sleep_supported: true,
             lid_action_supported,
             lid_action_hidden,
+            restore_supported: true,
             sleep_inhibition_active: false,
             restore_state_exists,
             recommended_fix,
+            platform_notes: vec![
+                "Windows support includes lid-close settings and system sleep protection."
+                    .to_string(),
+            ],
             warnings,
         })
     }

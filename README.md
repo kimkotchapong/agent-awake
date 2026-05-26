@@ -4,9 +4,9 @@
   <img src="apps/desktop/src-tauri/icons/app-icon-source.png" alt="Agent Awake logo" width="120" />
 </p>
 
-Agent Awake keeps your AI agent work running when your Windows laptop would normally go to sleep.
+Agent Awake keeps your AI agent work running when your laptop would normally go to sleep.
 
-It is built for developers who leave Claude Code, Codex, Cursor, terminal agents, build jobs, or long-running scripts working in the background. Open the app, click one button, and your laptop stops treating a closed lid or unplugged charger as a reason to kill the session.
+It is built for developers who leave Claude Code, Codex, Cursor, terminal agents, build jobs, or long-running scripts working in the background. Open the app, click one button, and your computer stops treating idle time as a reason to kill the session.
 
 ## The Problem
 
@@ -20,7 +20,7 @@ That creates a very annoying failure mode:
 4. The agent stops halfway through.
 5. You come back to a dead run, wasted time, and sometimes wasted tokens.
 
-The tricky part is that Windows power settings are layered. Setting "Do nothing when I close the lid" once is often not enough. Some laptops hide lid settings. Some machines switch behavior when moving from plugged in to battery. OEM tools can also reset or hide parts of the active power plan.
+The tricky part is that every OS handles this differently. Windows has power plans and hidden lid settings. macOS has `caffeinate` and clamshell rules. Linux often has `systemd-logind`, but desktop environments can still add their own behavior.
 
 Agent Awake exists for that gap.
 
@@ -35,18 +35,28 @@ When you turn Agent Awake on, it:
 - Re-checks Windows power settings while it runs.
 - Restores your original settings when you turn it off.
 
-On laptops where Windows hides the lid setting, Agent Awake reads the hidden power setting instead of giving up. This matters on some MSI, OEM, and Modern Standby laptops.
+Windows has the deepest support right now: lid-close settings, hidden OEM settings, restore, and system sleep protection. macOS and Linux use the OS sleep-inhibition tools first, without editing persistent system config files.
+
+## Platform Support
+
+| Platform | Status | How it works | Closed-lid note |
+| --- | --- | --- | --- |
+| Windows | Best supported | Uses Windows power settings and sleep APIs | Sets lid close to "do nothing" while on, then restores it |
+| macOS | MVP support | Runs `caffeinate -dimsu` while on | Closed-lid behavior depends on charger, external display, and macOS clamshell rules |
+| Linux | MVP support | Runs `systemd-inhibit` while on | Best on systemd-logind distros; desktop settings may still matter |
 
 ## What It Feels Like
 
 Turn it on before you leave a long-running agent task.
 
-After that:
+On Windows, after that:
 
 - You can close the lid.
 - You can unplug the charger.
 - The screen can turn off.
 - Your terminal, agent, or build job should keep running.
+
+On macOS and Linux, Agent Awake keeps the system awake while the app runs. Closed-lid testing still needs real hardware because VMs usually do not expose real laptop lid events.
 
 When you are done, turn it off and Agent Awake puts the power settings back.
 
@@ -54,7 +64,7 @@ When you are done, turn it off and Agent Awake puts the power settings back.
 
 ### Option 1: Install the Windows app
 
-Download the latest installer from the [Releases](https://github.com/kimkotchapong/agent-awake/releases) page.
+Download the latest Windows installer from the [Releases](https://github.com/kimkotchapong/agent-awake/releases) page.
 
 Use one of these:
 
@@ -70,11 +80,13 @@ After installing:
 
 If you close the window, the app hides to the tray instead of quitting. This is intentional. The app needs to keep running to protect the session.
 
+macOS and Linux installers are not published yet. For now, run from source on those platforms.
+
 ### Option 2: Run from source
 
 Requirements:
 
-- Windows 10 or Windows 11
+- Windows 10/11, macOS, or a systemd-based Linux distro
 - Rust stable
 - Node.js 20 or newer
 
@@ -121,7 +133,7 @@ target/release/bundle/
 5. Come back later and check the agent output.
 6. Click **Turn Off** when finished.
 
-### Quick test
+### Quick test on Windows
 
 If you want to test it with something simple, run this in a terminal:
 
@@ -138,6 +150,46 @@ Then:
 
 If the ping kept going, the laptop stayed awake.
 
+### Quick test on macOS
+
+```bash
+cargo run -p agent-awake -- doctor
+cargo run -p agent-awake -- on
+```
+
+In another terminal:
+
+```bash
+ping 8.8.8.8
+```
+
+Leave the Mac idle for a few minutes. Closed-lid behavior depends on the MacBook, charger, external display, and clamshell rules.
+
+Turn it off:
+
+```bash
+cargo run -p agent-awake -- off
+```
+
+### Quick test on Linux
+
+```bash
+cargo run -p agent-awake -- doctor
+cargo run -p agent-awake -- on
+```
+
+Check that the inhibitor exists:
+
+```bash
+systemd-inhibit --list
+```
+
+Turn it off:
+
+```bash
+cargo run -p agent-awake -- off
+```
+
 ## CLI
 
 Agent Awake also includes a CLI. It is useful for debugging and scripting.
@@ -151,6 +203,7 @@ cargo run -p agent-awake -- restore
 ```
 
 For long-running protection, use the desktop app. Windows sleep prevention is tied to a running process, so the app should stay open in the background.
+On macOS and Linux, the CLI starts an inhibitor process only for the current command session. The desktop app is still the better long-running path once packaged for those platforms.
 
 ## Commands Explained
 
@@ -168,8 +221,8 @@ A few honest notes:
 
 - Running a laptop while closed can affect heat. Put it somewhere with airflow.
 - Some company-managed machines may block power setting changes.
-- The app is Windows-first right now.
-- macOS and Linux support are planned, but not implemented yet.
+- Windows is the most complete platform right now.
+- macOS and Linux support are MVP-level and need more real laptop testing.
 
 ## How It Works
 
@@ -183,6 +236,14 @@ Main pieces:
 - `apps/desktop` is the Tauri app with the one-click UI.
 
 On Windows, the app uses `powercfg` and Windows sleep APIs. It also reads hidden lid settings with `powercfg /qh`, which is needed on some real laptops where normal `powercfg /query` does not show the lid-close action.
+
+On macOS, it runs `caffeinate -dimsu` while protection is on.
+
+On Linux, it runs:
+
+```bash
+systemd-inhibit --what=idle:sleep:handle-lid-switch --mode=block --who="Agent Awake" --why="Keep AI agent work running" sleep infinity
+```
 
 ## Development
 
@@ -208,11 +269,11 @@ npm run build
 ## Roadmap
 
 - Better small-size app icon
+- macOS and Linux packaged releases
+- Real MacBook and Linux laptop test reports
 - Auto-start option
 - Native Windows power change notifications
 - Signed Windows builds
-- macOS support with `caffeinate`
-- Linux support with `systemd-inhibit`
 
 ## License
 

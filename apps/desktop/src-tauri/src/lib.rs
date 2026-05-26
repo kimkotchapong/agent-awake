@@ -1,5 +1,10 @@
 use agent_awake_core::{AgentSafeMode, DoctorReport, JsonSessionStore, LidActions, SafeModeStatus};
-use agent_awake_windows_power::PowercfgBackend;
+#[cfg(target_os = "linux")]
+use agent_awake_linux_power::SystemdInhibitBackend as PlatformBackend;
+#[cfg(target_os = "macos")]
+use agent_awake_macos_power::CaffeinateBackend as PlatformBackend;
+#[cfg(target_os = "windows")]
+use agent_awake_windows_power::PowercfgBackend as PlatformBackend;
 use serde::Serialize;
 use std::{
     process::Command,
@@ -12,7 +17,7 @@ use tauri::{
     AppHandle, Manager, State, WindowEvent,
 };
 
-type Service = AgentSafeMode<PowercfgBackend, JsonSessionStore>;
+type Service = AgentSafeMode<PlatformBackend, JsonSessionStore>;
 
 struct AppState {
     service: Arc<Mutex<Service>>,
@@ -36,12 +41,16 @@ enum StatusDto {
 #[derive(Debug, Serialize)]
 struct DoctorDto {
     os: String,
+    platform: String,
     active_scheme: Option<String>,
     lid_actions: Option<LidActions>,
+    system_sleep_supported: bool,
     lid_action_supported: bool,
     lid_action_hidden: bool,
+    restore_supported: bool,
     restore_state_exists: bool,
     recommended_fix: Option<String>,
+    platform_notes: Vec<String>,
     warnings: Vec<String>,
 }
 
@@ -53,7 +62,7 @@ pub fn run() {
 
     tauri::Builder::default()
         .setup(|app| {
-            let backend = PowercfgBackend::new().map_err(|error| error.to_string())?;
+            let backend = PlatformBackend::new().map_err(|error| error.to_string())?;
             let log_file = backend.log_file();
             let store = JsonSessionStore::new(backend.state_file());
             let service = Arc::new(Mutex::new(AgentSafeMode::new(backend, store)));
@@ -263,12 +272,16 @@ fn status_to_dto(status: SafeModeStatus) -> StatusDto {
 fn doctor_to_dto(report: DoctorReport) -> DoctorDto {
     DoctorDto {
         os: report.os,
+        platform: report.platform,
         active_scheme: report.active_scheme.map(|scheme| scheme.to_string()),
         lid_actions: report.lid_actions,
+        system_sleep_supported: report.system_sleep_supported,
         lid_action_supported: report.lid_action_supported,
         lid_action_hidden: report.lid_action_hidden,
+        restore_supported: report.restore_supported,
         restore_state_exists: report.restore_state_exists,
         recommended_fix: report.recommended_fix,
+        platform_notes: report.platform_notes,
         warnings: report.warnings,
     }
 }

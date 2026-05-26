@@ -2,6 +2,8 @@
 members = [
   "crates/core",
   "crates/windows-power",
+  "crates/macos-power",
+  "crates/linux-power",
   "crates/cli",
   "apps/desktop/src-tauri",
 ]
@@ -17,6 +19,8 @@ repository = "https://github.com/kimkotchapong/agent-awake"
 [workspace.dependencies]
 agent-awake-core = { path = "crates/core" }
 agent-awake-windows-power = { path = "crates/windows-power" }
+agent-awake-macos-power = { path = "crates/macos-power" }
+agent-awake-linux-power = { path = "crates/linux-power" }
 anyhow = "1.0"
 chrono = { version = "0.4", features = ["serde"] }
 clap = { version = "4.5", features = ["derive"] }

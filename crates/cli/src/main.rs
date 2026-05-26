@@ -1,11 +1,16 @@
 use agent_awake_core::{AgentSafeMode, JsonSessionStore, SafeModeStatus};
-use agent_awake_windows_power::PowercfgBackend;
+#[cfg(target_os = "linux")]
+use agent_awake_linux_power::SystemdInhibitBackend as PlatformBackend;
+#[cfg(target_os = "macos")]
+use agent_awake_macos_power::CaffeinateBackend as PlatformBackend;
+#[cfg(target_os = "windows")]
+use agent_awake_windows_power::PowercfgBackend as PlatformBackend;
 use anyhow::Context;
 use clap::{Parser, Subcommand};
 
 #[derive(Debug, Parser)]
 #[command(name = "agent-awake")]
-#[command(about = "Keep AI agents running by guarding Windows sleep settings")]
+#[command(about = "Keep AI agents running when your laptop would normally sleep")]
 struct Cli {
     #[command(subcommand)]
     command: Command,
@@ -33,7 +38,7 @@ fn main() -> anyhow::Result<()> {
         .init();
 
     let cli = Cli::parse();
-    let backend = PowercfgBackend::new().context("failed to initialize Windows power backend")?;
+    let backend = PlatformBackend::new().context("failed to initialize platform power backend")?;
     let store = JsonSessionStore::new(backend.state_file());
     let mut service = AgentSafeMode::new(backend, store);
 
@@ -41,9 +46,9 @@ fn main() -> anyhow::Result<()> {
         Command::On => {
             let status = service.enable()?;
             print_status(&status);
-            println!("Agent Safe Mode is on for the current power scheme.");
+            println!("Agent Safe Mode is on.");
             println!(
-                "Note: CLI sleep inhibition lasts only while this process runs. Use the tray app for long-running protection."
+                "Note: CLI sleep inhibition lasts only while this process runs. Use the desktop app for long-running protection."
             );
         }
         Command::Off => {
@@ -61,6 +66,7 @@ fn main() -> anyhow::Result<()> {
         Command::Doctor => {
             let report = service.doctor()?;
             println!("OS: {}", report.os);
+            println!("Platform: {}", report.platform);
             println!(
                 "Active scheme: {}",
                 report
@@ -75,8 +81,10 @@ fn main() -> anyhow::Result<()> {
                     .map(|actions| format!("AC={}, DC={}", actions.ac, actions.dc))
                     .unwrap_or_else(|| "unknown".to_string())
             );
+            println!("Can keep system awake: {}", report.system_sleep_supported);
             println!("Can control lid close: {}", report.lid_action_supported);
             println!("Windows hides lid setting: {}", report.lid_action_hidden);
+            println!("Can restore changed settings: {}", report.restore_supported);
             println!(
                 "Saved settings waiting to restore: {}",
                 report.restore_state_exists
@@ -91,6 +99,12 @@ fn main() -> anyhow::Result<()> {
                 println!("Warnings:");
                 for warning in report.warnings {
                     println!("- {warning}");
+                }
+            }
+            if !report.platform_notes.is_empty() {
+                println!("Notes:");
+                for note in report.platform_notes {
+                    println!("- {note}");
                 }
             }
         }

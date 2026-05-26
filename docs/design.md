@@ -6,10 +6,14 @@ Agent Awake is split into an OS-neutral state machine and platform-specific powe
 
 - `crates/core` owns session snapshots, restore behavior, status, doctor report shape, and the `PowerBackend` trait.
 - `crates/windows-power` implements the trait for Windows using `powercfg` and Windows sleep inhibition.
+- `crates/macos-power` implements sleep inhibition with `caffeinate`.
+- `crates/linux-power` implements sleep and lid-switch inhibition with `systemd-inhibit`.
 - `crates/cli` exposes direct commands for developers and debugging.
 - `apps/desktop` provides the default tray-first experience.
 
 The core rule is simple: snapshot before changing anything, touch only the active scheme, add new snapshots when Windows changes schemes, and restore only values Agent Awake touched.
+
+On macOS and Linux, v0.1 does not edit persistent lid or power configuration. Those platforms keep an inhibitor process alive while Agent Awake is on.
 
 ## State
 

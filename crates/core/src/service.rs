@@ -18,6 +18,9 @@ pub trait SleepInhibition {
 pub trait PowerBackend {
     type Inhibition: SleepInhibition;
 
+    fn supports_lid_policy(&self) -> bool {
+        true
+    }
     fn current_scheme(&self) -> Result<SchemeId, PowerError>;
     fn lid_actions(&self, scheme: &SchemeId) -> Result<LidActions, PowerError>;
     fn set_lid_actions(&self, scheme: &SchemeId, actions: LidActions) -> Result<(), PowerError>;
@@ -114,6 +117,10 @@ where
         &self,
         snapshot: &mut SessionSnapshot,
     ) -> Result<(), AgentSafeModeError> {
+        if !self.backend.supports_lid_policy() {
+            return Ok(());
+        }
+
         let scheme = self.backend.current_scheme()?;
         if snapshot.snapshot_for(&scheme).is_none() {
             let original_actions = self.backend.lid_actions(&scheme)?;
@@ -129,6 +136,10 @@ where
     }
 
     fn restore_snapshot(&self, snapshot: &SessionSnapshot) -> Result<(), AgentSafeModeError> {
+        if !self.backend.supports_lid_policy() {
+            return Ok(());
+        }
+
         for scheme_snapshot in &snapshot.touched_schemes {
             self.backend
                 .set_lid_actions(&scheme_snapshot.scheme_guid, scheme_snapshot.lid_actions)?;
@@ -243,13 +254,17 @@ mod tests {
         fn doctor(&self, restore_state_exists: bool) -> Result<DoctorReport, PowerError> {
             Ok(DoctorReport {
                 os: "test".to_string(),
+                platform: "test".to_string(),
                 active_scheme: Some(self.current_scheme()?),
                 lid_actions: Some(self.lid_actions(&self.current_scheme()?)?),
+                system_sleep_supported: true,
                 lid_action_supported: true,
                 lid_action_hidden: false,
+                restore_supported: true,
                 sleep_inhibition_active: false,
                 restore_state_exists,
                 recommended_fix: None,
+                platform_notes: Vec::new(),
                 warnings: Vec::new(),
             })
         }
@@ -305,5 +320,70 @@ mod tests {
                 .unwrap(),
             LidActions { ac: 1, dc: 2 }
         );
+    }
+
+    struct NoLidBackend;
+
+    impl PowerBackend for NoLidBackend {
+        type Inhibition = NoopInhibition;
+
+        fn supports_lid_policy(&self) -> bool {
+            false
+        }
+
+        fn current_scheme(&self) -> Result<SchemeId, PowerError> {
+            Err(PowerError::Message("no lid policy".to_string()))
+        }
+
+        fn lid_actions(&self, _scheme: &SchemeId) -> Result<LidActions, PowerError> {
+            Err(PowerError::Message("no lid policy".to_string()))
+        }
+
+        fn set_lid_actions(
+            &self,
+            _scheme: &SchemeId,
+            _actions: LidActions,
+        ) -> Result<(), PowerError> {
+            Err(PowerError::Message("no lid policy".to_string()))
+        }
+
+        fn inhibit_system_sleep(&self) -> Result<Self::Inhibition, PowerError> {
+            Ok(NoopInhibition)
+        }
+
+        fn doctor(&self, restore_state_exists: bool) -> Result<DoctorReport, PowerError> {
+            Ok(DoctorReport {
+                os: "test".to_string(),
+                platform: "test".to_string(),
+                active_scheme: None,
+                lid_actions: None,
+                system_sleep_supported: true,
+                lid_action_supported: false,
+                lid_action_hidden: false,
+                restore_supported: false,
+                sleep_inhibition_active: false,
+                restore_state_exists,
+                recommended_fix: Some("Sleep protection is available.".to_string()),
+                platform_notes: Vec::new(),
+                warnings: Vec::new(),
+            })
+        }
+    }
+
+    #[test]
+    fn enable_works_for_platforms_without_lid_policy() {
+        let backend = NoLidBackend;
+        let store = MemoryStore::default();
+        let mut service = AgentSafeMode::new(backend, store);
+
+        let status = service.enable().unwrap();
+
+        assert!(matches!(
+            status,
+            SafeModeStatus::On {
+                touched_scheme_count: 0,
+                ..
+            }
+        ));
     }
 }
